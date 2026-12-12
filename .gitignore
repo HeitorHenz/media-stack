@@ -1,1 +1,5 @@
+# Machine-specific environment
 .env
+
+# Runtime application data: API keys, credentials, databases, logs, caches
+config/
