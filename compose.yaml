@@ -3,6 +3,13 @@ name: media
 x-podman:
   in_pod: false
 
+# Rootless Podman's aardvark-dns cannot forward to the host's 127.0.0.53
+# systemd-resolved stub, so point containers at the host's AdGuard DNS plus
+# a public fallback. Short service names still resolve via Podman DNS.
+x-dns: &media-dns
+  - ${HOST_IP:-192.168.7.11}
+  - 1.1.1.1
+
 x-arr-env: &arr-env
   LSIO_NON_ROOT_USER: "true"
   TZ: ${TZ:-America/Sao_Paulo}
@@ -23,6 +30,7 @@ services:
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
       JELLYFIN_PublishedServerUrl: "http://${HOST_IP:-192.168.1.10}:${JELLYFIN_PORT:-8096}"
+    dns: *media-dns
     ports:
       - "${JELLYFIN_PORT:-8096}:8096"
       - "7359:7359/udp"
@@ -35,6 +43,7 @@ services:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
     restart: unless-stopped
+    dns: *media-dns
     userns_mode: keep-id
     environment:
       <<: *arr-env
@@ -49,6 +58,7 @@ services:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
     restart: unless-stopped
+    dns: *media-dns
     userns_mode: keep-id
     environment:
       <<: *arr-env
@@ -63,6 +73,7 @@ services:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
     restart: unless-stopped
+    dns: *media-dns
     userns_mode: keep-id
     environment:
       <<: *arr-env
@@ -75,6 +86,7 @@ services:
     image: ghcr.io/thephaseless/byparr:latest
     container_name: byparr
     restart: unless-stopped
+    dns: *media-dns
     shm_size: "1gb"
     tmpfs:
       - /tmp:exec,mode=1777,size=1g
@@ -83,4 +95,4 @@ services:
       BROWSER_LOCALE: ${BROWSER_LOCALE:-pt-BR}
       BROWSER_TIMEZONE: ${BROWSER_TIMEZONE:-America/Sao_Paulo}
     ports:
-      - "${UI_BIND:-127.0.0.1}:8191:8191"
+      - "${BYPARR_BIND:-127.0.0.1}:8191:8191"
