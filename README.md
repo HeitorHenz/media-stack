@@ -9,17 +9,21 @@ Create `.env` next to `compose.yaml`:
 
 ```bash
 TZ=America/Sao_Paulo
-HOST_IP=192.168.1.10
+HOST_IP=192.168.7.11
 MEDIA_ROOT=/path/to/media
 CONFIG_ROOT=/path/to/media-stack/config
-UI_BIND=127.0.0.1
+UI_BIND=0.0.0.0
+BYPARR_BIND=127.0.0.1
 JELLYFIN_PORT=8096
 BROWSER_LOCALE=pt-BR
 BROWSER_TIMEZONE=America/Sao_Paulo
 ```
 
 `HOST_IP` is the host's LAN address. Containers use it to reach qBittorrent
-through `host.containers.internal`.
+through `host.containers.internal` (mapped via `extra_hosts`) and as the
+AdGuard upstream DNS server. Explicit DNS is required because rootless
+Podman's `aardvark-dns` cannot forward to the host's `127.0.0.53`
+systemd-resolved stub; `1.1.1.1` is the fallback.
 
 Start the stack:
 
@@ -38,8 +42,20 @@ On the host:
 - Byparr: http://localhost:8191/docs
 - qBittorrent: http://localhost:8080
 
-Only Jellyfin and qBittorrent are exposed to the LAN. Set `UI_BIND=0.0.0.0` to
-expose the others. Keep Byparr local; it has no authentication.
+With `UI_BIND=0.0.0.0`, Jellyfin, Sonarr, Radarr, Prowlarr and qBittorrent are
+reachable from the LAN at `http://<HOST_IP>:<port>`. Set `UI_BIND=127.0.0.1`
+to keep them local. Byparr stays on loopback via `BYPARR_BIND`; it has no
+authentication.
+
+UFW is active with a default-deny incoming policy. Allow the LAN subnet to
+reach the exposed ports (Jellyfin 8096/udp 7359 and DNS 53 are already allowed):
+
+```bash
+sudo ufw allow from 192.168.7.0/24 to any port 8080 proto tcp   # qBittorrent
+sudo ufw allow from 192.168.7.0/24 to any port 8989 proto tcp   # Sonarr
+sudo ufw allow from 192.168.7.0/24 to any port 7878 proto tcp   # Radarr
+sudo ufw allow from 192.168.7.0/24 to any port 9696 proto tcp   # Prowlarr
+```
 
 ## Container addresses
 
